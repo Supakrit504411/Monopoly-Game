@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Math Adventure: อาณาจักรคณิตศาสตร์</title>
+    
+    <!-- โหลด Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- โหลด React และ ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- โหลด Babel สำหรับแปลงโค้ด JSX ในหน้าเว็บ -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        body { font-family: 'Sarabun', sans-serif; }
+        @keyframes shine {
+            100% { transform: translateX(100%) skewX(-12deg); }
+        }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: rgba(0,0,0,0.05); border-radius: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.2); border-radius: 10px; }
+    </style>
+</head>
+<body class="bg-slate-900">
+    <!-- จุดที่ React จะนำเกมมาแสดง -->
+    <div id="root"></div>
+
+    <!-- โค้ดเกม React -->
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- ข้อมูลคำถามคณิตศาสตร์ ป.6 ---
+        const MATH_QUESTIONS = [
+          { q: "15% ของ 200 มีค่าเท่ากับเท่าใด?", options: ["20", "30", "40", "50"], ans: 1 },
+          { q: "2/5 + 1/5 มีค่าเท่ากับเท่าใด?", options: ["3/5", "3/10", "2/25", "1/5"], ans: 0 },
+          { q: "พื้นที่ของสี่เหลี่ยมผืนผ้า กว้าง 5 ซม. ยาว 8 ซม. คือ?", options: ["13 ตร.ซม.", "26 ตร.ซม.", "40 ตร.ซม.", "45 ตร.ซม."], ans: 2 },
+          { q: "ถ้า 2x + 5 = 15 แล้ว x มีค่าเท่าใด?", options: ["4", "5", "6", "10"], ans: 1 },
+          { q: "12 × 15 มีค่าเท่ากับเท่าใด?", options: ["160", "170", "180", "190"], ans: 2 },
+          { q: "มุมภายในของรูปสามเหลี่ยมรวมกันได้กี่องศา?", options: ["90 องศา", "180 องศา", "270 องศา", "360 องศา"], ans: 1 },
+          { q: "ห.ร.ม. ของ 12 และ 18 คือข้อใด?", options: ["2", "3", "6", "36"], ans: 2 },
+          { q: "ค.ร.น. ของ 4 และ 6 คือข้อใด?", options: ["10", "12", "24", "2"], ans: 1 },
+          { q: "0.25 เขียนเป็นเศษส่วนอย่างต่ำได้เท่าใด?", options: ["1/2", "1/4", "1/5", "2/5"], ans: 1 },
+          { q: "ซื้อสมุดราคา 20 บาท ให้แบงก์ 50 จะได้รับเงินทอนเท่าใด?", options: ["20 บาท", "30 บาท", "40 บาท", "50 บาท"], ans: 1 },
+          { q: "รูปวงกลมมีรัศมี 7 ซม. ความยาวรอบรูปคือเท่าใด? (π ≈ 22/7)", options: ["22 ซม.", "44 ซม.", "154 ซม.", "49 ซม."], ans: 1 },
+          { q: "5 ลูกบาศก์เมตร เท่ากับกี่ลิตร?", options: ["50 ลิตร", "500 ลิตร", "5000 ลิตร", "50000 ลิตร"], ans: 2 },
+        ];
+
+        const BOARD_SPACES = [
+          { id: 0, r: 1, c: 1, type: "start", title: "จุดเริ่มต้น", icon: "🏁", color: "bg-green-300", desc: "ผ่านรับ 3 คะแนน" },
+          { id: 1, r: 1, c: 2, type: "question", title: "คำถาม", icon: "❓", color: "bg-blue-200", desc: "ตอบถูกได้ 1 คะแนน" },
+          { id: 2, r: 1, c: 3, type: "question", title: "คำถาม", icon: "❓", color: "bg-blue-200", desc: "ตอบถูกได้ 1 คะแนน" },
+          { id: 3, r: 1, c: 4, type: "bonus", title: "เดินหน้า", icon: "🚀", color: "bg-yellow-300", desc: "เดินเพิ่ม 2 ช่อง" },
+          { id: 4, r: 1, c: 5, type: "question", title: "คำถาม", icon: "❓", color: "bg-blue-200", desc: "ตอบถูกได้ 1 คะแนน" },
+          { id: 5, r: 1, c: 6, type: "penalty", title: "กับดัก", icon: "🛑", color: "bg-red-300", desc: "ถอยหลัง 2 ช่อง" },
+          { id: 6, r: 1, c: 7, type: "rest", title: "จุดพัก", icon: "⛺", color: "bg-orange-200", desc: "พักผ่อนอย่างปลอดภัย" },
+          { id: 7, r: 2, c: 7, type: "question", title: "คำถาม", icon: "❓", color: "bg-blue-200", desc: "ตอบถูกได้ 1 คะแนน" },
+          { id: 8, r: 3, c: 7, type: "special", title: "การ์ดสุ่ม", icon: "🃏", color: "bg-purple-300", desc: "สุ่มโบนัสคะแนน" },
+          { id: 9, r: 4, c: 7, type: "question", title: "คำถาม", icon: "❓", color: "bg-blue-200", desc: "ตอบถูกได้ 1 คะแนน" },
+          { id: 10, r: 5, c: 7, type: "penalty", title: "หยุดพัก", icon: "⏸️", color: "bg-red-300", desc: "ข้ามตา 1 ครั้ง" },
+          { id: 11, r: 6, c: 7, type: "question", title: "คำถาม", icon: "❓", color: "bg-blue-200", desc: "ตอบถูกได้ 1 คะแนน" },
+          { id: 12, r: 7, c: 7, type: "special", title: "สลับที่", icon: "🔄", color: "bg-orange-300", desc: "สลับที่ผู้เล่นอื่น" },
+          { id: 13, r: 7, c: 6, type: "question", title: "คำถาม", icon: "❓", color: "bg-blue-200", desc: "ตอบถูกได้ 1 คะแนน" },
+          { id: 14, r: 7, c: 5, type: "bonus", title: "คะแนนฟรี", icon: "⭐", color: "bg-yellow-300", desc: "รับฟรี 3 คะแนน" },
+          { id: 15, r: 7, c: 4, type: "question", title: "คำถาม", icon: "❓", color: "bg-blue-200", desc: "ตอบถูกได้ 1 คะแนน" },
+          { id: 16, r: 7, c: 3, type: "special", title: "การ์ดสุ่ม", icon: "🃏", color: "bg-purple-300", desc: "สุ่มโบนัสคะแนน" },
+          { id: 17, r: 7, c: 2, type: "question", title: "คำถาม", icon: "❓", color: "bg-blue-200", desc: "ตอบถูกได้ 1 คะแนน" },
+          { id: 18, r: 7, c: 1, type: "rest", title: "จุดพัก", icon: "⛺", color: "bg-orange-200", desc: "พักผ่อนอย่างปลอดภัย" },
+          { id: 19, r: 6, c: 1, type: "question", title: "คำถาม", icon: "❓", color: "bg-blue-200", desc: "ตอบถูกได้ 1 คะแนน" },
+          { id: 20, r: 5, c: 1, type: "penalty", title: "ถอยหลัง", icon: "🛑", color: "bg-red-300", desc: "ถอยหลัง 1 ช่อง" },
+          { id: 21, r: 4, c: 1, type: "question", title: "คำถาม", icon: "❓", color: "bg-blue-200", desc: "ตอบถูกได้ 1 คะแนน" },
+          { id: 22, r: 3, c: 1, type: "bonus", title: "เดินหน้า", icon: "🚀", color: "bg-yellow-300", desc: "เดินหน้า 1 ช่อง" },
+          { id: 23, r: 2, c: 1, type: "question", title: "คำถาม", icon: "❓", color: "bg-blue-200", desc: "ตอบถูกได้ 1 คะแนน" },
+        ];
+
+        const AVAILABLE_AVATARS = [
+          { icon: "🧑‍🚀", color: "text-blue-600" },
+          { icon: "🧙‍♂️", color: "text-red-600" },
+          { icon: "🧝‍♀️", color: "text-green-600" },
+          { icon: "🦸‍♂️", color: "text-purple-600" },
+          { icon: "🤖", color: "text-orange-600" },
+          { icon: "🦁", color: "text-yellow-600" },
+          { icon: "👻", color: "text-gray-600" },
+          { icon: "👽", color: "text-teal-600" }
+        ];
+
+        function App() {
+          const [gameMode, setGameMode] = useState('setup');
+          const [setupPlayers, setSetupPlayers] = useState([
+            { id: 0, name: "นักผจญภัย 1", avatar: "🧑‍🚀", color: "text-blue-600" },
+            { id: 1, name: "นักผจญภัย 2", avatar: "🧙‍♂️", color: "text-red-600" }
+          ]);
+          const [matchHistory, setMatchHistory] = useState([]);
+
+          const [players, setPlayers] = useState([]);
+          const [turn, setTurn] = useState(0);
+          const [diceRoll, setDiceRoll] = useState(null);
+          const [isRolling, setIsRolling] = useState(false);
+          const [modal, setModal] = useState({ show: false, type: "", data: null, message: "" });
+          const [toast, setToast] = useState(null);
+          const [gameOver, setGameOver] = useState(false);
+          
+          const [timeLeft, setTimeLeft] = useState(600);
+
+          useEffect(() => {
+            const savedStats = localStorage.getItem('mathAdventureStats');
+            if (savedStats) setMatchHistory(JSON.parse(savedStats));
+          }, []);
+
+          useEffect(() => {
+            if (gameMode === 'playing' && !gameOver && timeLeft > 0) {
+              const timer = setInterval(() => setTimeLeft(prev => prev - 1), 1000);
+              return () => clearInterval(timer);
+            } else if (timeLeft === 0 && gameMode === 'playing' && !gameOver) {
+              handleGameOver("หมดเวลา! ผู้ที่มีคะแนนสูงสุดคือผู้ชนะ");
+            }
+          }, [gameMode, gameOver, timeLeft]);
+
+          useEffect(() => {
+            if (gameMode === 'playing' && !gameOver) {
+              const winner = players.find(p => p.score >= 30);
+              if (winner) {
+                handleGameOver(`${winner.name} ทำคะแนนถึง 30 แต้มแล้ว!`);
+              }
+            }
+          }, [players, gameMode, gameOver]);
+
+          const handleGameOver = (reason) => {
+            setGameOver(true);
+            setModal({ show: false, type: "", message: "" });
+            setPlayers(currentPlayers => {
+              saveMatchStats(currentPlayers);
+              return currentPlayers;
+            });
+          };
+
+          const saveMatchStats = (finalPlayers) => {
+            const maxScore = Math.max(...finalPlayers.map(p => p.score));
+            const winners = finalPlayers.filter(p => p.score === maxScore).map(p => p.name);
+            
+            const newMatch = {
+              id: Date.now(),
+              date: new Date().toLocaleString('th-TH'),
+              players: finalPlayers.map(p => ({ name: p.name, avatar: p.avatar, score: p.score, isWinner: p.score === maxScore })),
+              winners: winners
+            };
+            
+            const updatedHistory = [newMatch, ...matchHistory].slice(0, 10);
+            setMatchHistory(updatedHistory);
+            localStorage.setItem('mathAdventureStats', JSON.stringify(updatedHistory));
+          };
+
+          const addPlayer = () => {
+            if (setupPlayers.length < 4) {
+              const newId = setupPlayers.length;
+              setSetupPlayers([...setupPlayers, { 
+                id: newId, 
+                name: `นักผจญภัย ${newId + 1}`, 
+                avatar: AVAILABLE_AVATARS[newId % AVAILABLE_AVATARS.length].icon, 
+                color: AVAILABLE_AVATARS[newId % AVAILABLE_AVATARS.length].color 
+              }]);
+            }
+          };
+
+          const removePlayer = (id) => {
+            if (setupPlayers.length > 2) {
+              setSetupPlayers(setupPlayers.filter(p => p.id !== id).map((p, idx) => ({ ...p, id: idx })));
+            }
+          };
+
+          const updateSetupPlayer = (id, field, value) => {
+            if (field === 'avatar') {
+              const selected = AVAILABLE_AVATARS.find(a => a.icon === value);
+              setSetupPlayers(prev => prev.map(p => p.id === id ? { ...p, avatar: value, color: selected.color } : p));
+            } else {
+              setSetupPlayers(prev => prev.map(p => p.id === id ? { ...p, [field]: value } : p));
+            }
+          };
+
+          const startGame = () => {
+            const initialPlayers = setupPlayers.map(p => ({
+              ...p, pos: 0, score: 0, skipTurn: false
+            }));
+            setPlayers(initialPlayers);
+            setTurn(0);
+            setDiceRoll(null);
+            setGameOver(false);
+            setTimeLeft(600);
+            setGameMode('playing');
+          };
+
+          const showToast = (msg) => {
+            setToast(msg);
+            setTimeout(() => setToast(null), 2500);
+          };
+
+          const nextTurn = () => {
+            setPlayers(prev => {
+              let updated = [...prev];
+              let nextPId = (turn + 1) % updated.length;
+              let skips = 0;
+              
+              while (updated[nextPId].skipTurn && skips < updated.length) {
+                showToast(`❌ ข้ามตา ${updated[nextPId].name} (โดนสั่งพัก)`);
+                updated[nextPId].skipTurn = false;
+                nextPId = (nextPId + 1) % updated.length;
+                skips++;
+              }
+              
+              setTurn(nextPId);
+              return updated;
+            });
+          };
+
+          const rollDice = () => {
+            if (gameOver || isRolling) return;
+            
+            setIsRolling(true);
+            setDiceRoll("🎲");
+            
+            let rolls = 0;
+            const interval = setInterval(() => {
+              setDiceRoll(Math.floor(Math.random() * 6) + 1);
+              rolls++;
+              if (rolls > 15) {
+                clearInterval(interval);
+                const finalRoll = Math.floor(Math.random() * 6) + 1;
+                setDiceRoll(finalRoll);
+                
+                setTimeout(() => {
+                   moveStepByStep(turn, finalRoll);
+                }, 1000);
+              }
+            }, 80);
+          };
+
+          const moveStepByStep = (playerId, steps) => {
+            let currentStep = 0;
+            setIsRolling(true);
+            setDiceRoll(null);
+            
+            const interval = setInterval(() => {
+              currentStep++;
+              
+              setPlayers(prev => {
+                let updated = [...prev];
+                let pIndex = updated.findIndex(p => p.id === playerId);
+                let p = { ...updated[pIndex] };
+                
+                p.pos = (p.pos + 1) % 24;
+                
+                if (p.pos === 0) {
+                  p.score += 3;
+                  showToast(`🌟 ${p.name} ผ่านจุดเริ่มต้น รับ +3 คะแนน!`);
+                }
+                
+                updated[pIndex] = p;
+                return updated;
+              });
+
+              if (currentStep >= steps) {
+                clearInterval(interval);
+                setTimeout(() => {
+                  setIsRolling(false);
+                  setPlayers(latestPlayers => {
+                    const finalP = latestPlayers.find(p => p.id === playerId);
+                    triggerSpaceEvent(finalP.pos);
+                    return latestPlayers;
+                  });
+                }, 500);
+              }
+            }, 350);
+          };
+
+          const moveBackwardStepByStep = (playerId, steps) => {
+            let currentStep = 0;
+            setIsRolling(true);
+            setDiceRoll(null);
+            
+            const interval = setInterval(() => {
+              currentStep++;
+              
+              setPlayers(prev => {
+                let updated = [...prev];
+                let pIndex = updated.findIndex(p => p.id === playerId);
+                let p = { ...updated[pIndex] };
+                
+                p.pos -= 1;
+                if (p.pos < 0) p.pos = 23;
+                
+                updated[pIndex] = p;
+                return updated;
+              });
+
+              if (currentStep >= steps) {
+                clearInterval(interval);
+                setIsRolling(false);
+                setTimeout(() => closeModalAndNextTurn(), 1000);
+              }
+            }, 350);
+          };
+
+          const triggerSpaceEvent = (posIndex) => {
+            const space = BOARD_SPACES[posIndex];
+            
+            switch (space.type) {
+              case "question":
+                const randomQ = MATH_QUESTIONS[Math.floor(Math.random() * MATH_QUESTIONS.length)];
+                setModal({ show: true, type: "question", data: randomQ });
+                break;
+              
+              case "bonus":
+                if (space.title === "เดินหน้า") {
+                  const steps = space.desc.includes("2") ? 2 : 1;
+                  setModal({ show: true, type: "info", message: `เย้! ได้โบนัสเดินหน้าต่อ ${steps} ช่อง` });
+                  setTimeout(() => {
+                     setModal({ show: false, type: "", message: "" });
+                     moveStepByStep(turn, steps);
+                  }, 2000);
+                } else {
+                  setModal({ show: true, type: "info", message: "ยอดเยี่ยม! รับคะแนนฟรี 3 แต้ม" });
+                  setPlayers(prev => prev.map(p => p.id === turn ? { ...p, score: p.score + 3 } : p));
+                  setTimeout(closeModalAndNextTurn, 2000);
+                }
+                break;
+              
+              case "penalty":
+                if (space.title === "หยุดพัก") {
+                   setModal({ show: true, type: "info", message: "อ๊ะ! คุณโดนสั่งหยุดพัก ข้ามตา 1 ครั้ง ⏸️" });
+                   setPlayers(prev => prev.map(p => p.id === turn ? { ...p, skipTurn: true } : p));
+                   setTimeout(closeModalAndNextTurn, 2500);
+                } else {
+                   const backSteps = space.desc.includes("2") ? 2 : 1;
+                   setModal({ show: true, type: "info", message: `ว้า! โดนกับดัก ต้องถอยหลัง ${backSteps} ช่อง 🛑` });
+                   setTimeout(() => {
+                     setModal({ show: false, type: "", message: "" });
+                     moveBackwardStepByStep(turn, backSteps);
+                   }, 2000);
+                }
+                break;
+              
+              case "special":
+                if (space.title === "สลับที่") {
+                   setModal({ show: true, type: "info", message: "🪄 เวทมนตร์ทำงาน! สลับตำแหน่งกับผู้เล่นคนถัดไป" });
+                   setTimeout(() => {
+                     const nextPId = (turn + 1) % players.length;
+                     setPlayers(prev => {
+                       const otherPlayerPos = prev[nextPId].pos;
+                       const myPos = prev[turn].pos;
+                       return prev.map(p => {
+                         if (p.id === turn) return { ...p, pos: otherPlayerPos };
+                         if (p.id === nextPId) return { ...p, pos: myPos };
+                         return p;
+                       });
+                     });
+                     closeModalAndNextTurn();
+                   }, 2500);
+                } else {
+                   const points = Math.floor(Math.random() * 4) + 1;
+                   setModal({ show: true, type: "info", message: `🃏 เปิดการ์ดสุ่ม... ได้รับโบนัส ${points} คะแนน!` });
+                   setPlayers(prev => prev.map(p => p.id === turn ? { ...p, score: p.score + points } : p));
+                   setTimeout(closeModalAndNextTurn, 2500);
+                }
+                break;
+              
+              case "start":
+              case "rest":
+                setModal({ show: true, type: "info", message: "พักผ่อนปลอดภัย เตรียมตัวตาต่อไป ⛺" });
+                setTimeout(closeModalAndNextTurn, 1500);
+                break;
+              
+              default:
+                nextTurn();
+            }
+          };
+
+          const handleAnswer = (selectedIndex) => {
+            const isCorrect = selectedIndex === modal.data.ans;
+            if (isCorrect) {
+              setPlayers(prev => prev.map(p => p.id === turn ? { ...p, score: p.score + 1 } : p));
+              setModal({ show: true, type: "result", message: "✅ ตอบถูก! รับ 1 คะแนน" });
+            } else {
+              setModal({ show: true, type: "result", message: `❌ ตอบผิด! คำตอบที่ถูกคือ: ${modal.data.options[modal.data.ans]}` });
+            }
+            setTimeout(closeModalAndNextTurn, 2500);
+          };
+
+          const closeModalAndNextTurn = () => {
+            setModal({ show: false, type: "", data: null, message: "" });
+            nextTurn();
+          };
+
+          const formatTime = (seconds) => {
+            const m = Math.floor(seconds / 60);
+            const s = seconds % 60;
+            return `${m}:${s < 10 ? '0' : ''}${s}`;
+          };
+
+          if (gameMode === 'setup') {
+            return (
+              <div className="min-h-screen flex items-center justify-center p-4 font-sans select-none overflow-y-auto">
+                <div className="bg-white p-6 md:p-8 rounded-3xl shadow-2xl max-w-2xl w-full text-center my-8 border-t-8 border-indigo-500">
+                  <h1 className="text-3xl md:text-4xl font-extrabold text-indigo-600 mb-6 drop-shadow-sm">⚙️ ตั้งค่าก่อนเริ่มเกม</h1>
+                  
+                  <div className="flex justify-center mb-6">
+                    <button onClick={() => setGameMode('stats')} className="bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold py-2 px-6 rounded-full shadow-sm flex items-center gap-2 border border-blue-200 transition-colors">
+                      📊 ดูสถิติการเล่น
+                    </button>
+                  </div>
+
+                  <div className="mb-6 bg-indigo-50/50 p-4 md:p-6 rounded-2xl border border-indigo-100">
+                    <div className="flex justify-between items-center mb-4">
+                       <h2 className="text-xl font-bold text-slate-700">ผู้เล่นเข้าร่วม ({setupPlayers.length}/4)</h2>
+                       {setupPlayers.length < 4 && (
+                         <button onClick={addPlayer} className="bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-1.5 px-4 rounded-lg shadow-sm text-sm">
+                           + เพิ่มผู้เล่น
+                         </button>
+                       )}
+                    </div>
+                    
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {setupPlayers.map((player) => (
+                        <div key={player.id} className="bg-white p-4 rounded-xl shadow-sm border border-slate-200 relative">
+                          {setupPlayers.length > 2 && (
+                            <button onClick={() => removePlayer(player.id)} className="absolute top-2 right-3 text-red-400 hover:text-red-600 font-black text-xl bg-red-50 w-6 h-6 rounded-full flex items-center justify-center pb-1">&times;</button>
+                          )}
+                          <div className="flex flex-col gap-3">
+                            <input 
+                              type="text" 
+                              value={player.name}
+                              onChange={(e) => updateSetupPlayer(player.id, 'name', e.target.value)}
+                              className="border-b-2 border-slate-200 p-2 text-center font-bold text-slate-700 focus:border-indigo-400 focus:outline-none w-[90%] mx-auto bg-transparent"
+                              placeholder="กรอกชื่อผู้เล่น"
+                              maxLength={12}
+                            />
+                            <div>
+                              <p className="text-xs text-slate-500 mb-2 font-medium">เลือกสกินตัวละคร:</p>
+                              <div className="flex flex-wrap justify-center gap-1.5">
+                                {AVAILABLE_AVATARS.map((av, i) => (
+                                  <button
+                                    key={i}
+                                    onClick={() => updateSetupPlayer(player.id, 'avatar', av.icon)}
+                                    className={`text-4xl p-1.5 rounded-lg transition-all ${player.avatar === av.icon ? 'bg-indigo-100 ring-2 ring-indigo-400 scale-110 shadow-sm' : 'hover:bg-slate-100 opacity-60 hover:opacity-100'}`}
+                                  >
+                                    {av.icon}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="bg-yellow-50 p-4 rounded-xl mb-6 text-left text-sm text-slate-700 border border-yellow-200">
+                    <p className="font-bold text-yellow-800 mb-1 text-base">📜 กติกาการแพ้-ชนะแบบใหม่:</p>
+                    <ul className="list-disc pl-5 space-y-1 mt-2 font-medium">
+                      <li>ผู้ที่ทำคะแนนครบ <strong className="text-green-600 text-lg">30 แต้ม</strong> ก่อน จะเป็นผู้ชนะทันที!</li>
+                      <li>เวลาการเล่นจำกัดที่ <strong>10 นาที</strong> หากหมดเวลา คนที่คะแนนมากสุดจะชนะ</li>
+                      <li>เมื่อเดินผ่านหรือตก <strong>"จุดเริ่มต้น"</strong> จะได้รับโบนัส <strong>+3 คะแนน</strong></li>
+                    </ul>
+                  </div>
+
+                  <button onClick={startGame} className="w-full bg-gradient-to-r from-emerald-400 to-green-500 hover:from-emerald-500 hover:to-green-600 text-white text-2xl font-black py-4 rounded-2xl shadow-lg transform transition hover:-translate-y-1">
+                    🚀 เริ่มการผจญภัย!
+                  </button>
+                </div>
+              </div>
+            );
+          }
+
+          if (gameMode === 'stats') {
+            return (
+              <div className="min-h-screen flex items-center justify-center p-4 font-sans select-none overflow-y-auto">
+                <div className="bg-white p-6 md:p-8 rounded-3xl shadow-2xl max-w-4xl w-full my-8">
+                  <div className="flex justify-between items-center mb-6">
+                    <h1 className="text-3xl md:text-4xl font-extrabold text-indigo-600">📊 แดชบอร์ดสถิติ</h1>
+                    <button onClick={() => setGameMode('setup')} className="bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-2 px-4 rounded-xl shadow-sm border border-slate-200">
+                      ◀ กลับ
+                    </button>
+                  </div>
+
+                  {matchHistory.length === 0 ? (
+                    <div className="text-center py-16 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200">
+                       <span className="text-4xl mb-4 block">📭</span>
+                       <div className="text-slate-500 text-lg font-medium">ยังไม่มีข้อมูลการเล่น</div>
+                       <div className="text-slate-400 text-sm">เล่นเกมจนจบอย่างน้อย 1 ครั้ง เพื่อให้ระบบบันทึกสถิติ</div>
+                    </div>
+                  ) : (
+                    <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-2 custom-scrollbar">
+                      {matchHistory.map((match) => (
+                        <div key={match.id} className="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-col md:flex-row gap-4 items-center">
+                          <div className="text-slate-500 text-sm font-medium bg-slate-200/50 px-3 py-1 rounded-full whitespace-nowrap">
+                            📅 {match.date}
+                          </div>
+                          
+                          <div className="flex-1 w-full grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            {match.players.map((p, i) => (
+                              <div key={i} className={`p-3 rounded-xl text-center flex flex-col items-center justify-center border transition-all ${p.isWinner ? 'bg-gradient-to-b from-yellow-50 to-yellow-100 border-yellow-400 ring-2 ring-yellow-400 shadow-sm' : 'bg-white border-slate-200 opacity-80'}`}>
+                                <span className="text-4xl mb-1">{p.avatar}</span>
+                                <span className="font-bold text-sm truncate w-full text-slate-700">{p.name}</span>
+                                <div className="text-lg font-black text-indigo-600">{p.score} <span className="text-xs font-normal">แต้ม</span></div>
+                                {p.isWinner && <span className="text-[10px] bg-yellow-400 text-yellow-900 px-3 py-0.5 rounded-full font-bold mt-2 uppercase shadow-sm">Winner</span>}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          }
+
+          return (
+            <div className="min-h-screen flex items-center justify-center p-4 font-sans select-none overflow-hidden relative">
+              
+              {toast && (
+                <div className="fixed top-10 left-1/2 transform -translate-x-1/2 z-[110] bg-slate-800 text-white px-6 py-3 rounded-full font-bold shadow-xl animate-[slide-in-from-top_0.3s_ease-out] border-2 border-slate-600">
+                  {toast}
+                </div>
+              )}
+
+              {isRolling && diceRoll && (
+                <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-slate-900/40 backdrop-blur-sm animate-[fade-in_0.2s_ease-out]">
+                   <div className="flex flex-col items-center gap-6 mb-8">
+                     <div className="flex gap-4">
+                       {players.map(p => (
+                         <div key={p.id} className={`text-6xl md:text-8xl transition-all duration-300 ${turn === p.id ? 'scale-125 drop-shadow-[0_0_15px_rgba(255,255,255,0.8)] opacity-100' : 'opacity-30'}`}>
+                           {p.avatar}
+                         </div>
+                       ))}
+                     </div>
+                     <div className="bg-white/20 px-6 py-2 rounded-full text-white font-bold text-2xl border border-white/30 backdrop-blur-md">
+                        ตาของ: {players[turn].name}
+                     </div>
+                   </div>
+                   <div className="text-[120px] md:text-[180px] animate-[bounce_0.3s_infinite] bg-white text-slate-800 rounded-[2rem] md:rounded-[3rem] shadow-2xl w-40 h-40 md:w-64 md:h-64 flex items-center justify-center border-8 border-indigo-400 relative z-10">
+                      {diceRoll}
+                   </div>
+                </div>
+              )}
+
+              <div className="relative w-full max-w-5xl aspect-square md:aspect-[4/3] bg-white rounded-3xl shadow-2xl overflow-hidden border-8 border-indigo-400">
+                <div className="absolute inset-0 grid grid-cols-7 grid-rows-7 gap-1 p-2 bg-indigo-50">
+                  
+                  {BOARD_SPACES.map((space) => {
+                    const playersHere = players.filter(p => p.pos === space.id);
+
+                    return (
+                      <div 
+                        key={space.id} 
+                        className={`${space.color} border-2 border-slate-800/20 rounded-xl shadow-sm flex flex-col items-center justify-center p-1 text-center relative overflow-hidden`}
+                        style={{ gridColumnStart: space.c, gridRowStart: space.r }}
+                      >
+                        <span className="text-2xl md:text-3xl mb-1">{space.icon}</span>
+                        <span className="text-[10px] md:text-xs font-bold text-slate-800 leading-tight">{space.title}</span>
+                        <span className="hidden md:block text-[8px] text-slate-700 mt-1 truncate w-full px-1">{space.desc}</span>
+                        
+                        <div className="absolute top-1 left-1 bg-white/50 rounded-full w-4 h-4 flex items-center justify-center text-[8px] font-bold text-slate-800">
+                          {space.id}
+                        </div>
+
+                        {/* ปรับขนาดตัวเดินบนกระดานให้ใหญ่ขึ้น */}
+                        <div className="absolute bottom-1 w-full flex flex-wrap justify-center gap-0.5 px-1">
+                          {playersHere.map((p, idx) => (
+                            <div key={idx} className={`text-2xl md:text-4xl drop-shadow-md animate-bounce ${p.color}`}>
+                              {p.avatar}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  <div className="col-start-2 col-span-5 row-start-2 row-span-5 bg-indigo-100 rounded-2xl border-4 border-dashed border-indigo-300 flex flex-col items-center justify-between p-3 md:p-6 m-2 shadow-inner">
+                    
+                    <div className="w-full text-center">
+                      <h1 className="text-2xl md:text-4xl font-extrabold text-indigo-600 drop-shadow-sm mb-3">
+                        🏰 อาณาจักรคณิตศาสตร์
+                      </h1>
+                      <div className="flex justify-center items-center gap-4 bg-white/70 rounded-full py-1.5 px-6 shadow-sm border border-indigo-200 max-w-md mx-auto">
+                        <div className="text-sm md:text-base font-bold text-green-700">🏆 เป้าหมาย: 30 แต้ม</div>
+                        <div className="w-px h-5 bg-slate-300"></div>
+                        <div className={`text-sm md:text-base font-black ${timeLeft <= 60 ? 'text-red-600 animate-pulse' : 'text-slate-700'}`}>
+                          ⏱️ {formatTime(timeLeft)}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* ปรับขนาดตัวละครในหน้าปัดคะแนน */}
+                    <div className="flex w-full justify-around flex-wrap gap-2 bg-white p-2 md:p-3 rounded-xl shadow-sm">
+                      {players.map((p) => (
+                        <div key={p.id} className={`text-center flex-1 min-w-[60px] relative ${turn === p.id ? 'bg-yellow-50 ring-2 ring-yellow-400 rounded-lg p-1 md:p-2 scale-105 shadow-sm' : 'p-1 md:p-2 opacity-80'} transition-all`}>
+                          {p.skipTurn && <div className="absolute top-0 right-0 bg-red-500 text-white text-[10px] px-1 rounded-md animate-pulse">โดนพัก!</div>}
+                          <div className="text-3xl md:text-5xl mb-1">{p.avatar}</div>
+                          <div className="font-bold text-slate-700 text-[10px] md:text-sm truncate w-full px-1">{p.name}</div>
+                          <div className="text-base md:text-xl font-black text-indigo-600 leading-tight">
+                            {p.score} <span className="text-[9px] md:text-xs text-slate-500 font-normal">/30</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-col items-center gap-3 w-full max-w-sm mt-2">
+                      <div className="text-sm md:text-lg font-bold text-slate-700 bg-white px-6 py-2 rounded-full shadow-sm border border-slate-200 flex items-center gap-3">
+                        <span>ตาของ:</span>
+                        <span className="text-2xl md:text-3xl">{players[turn].avatar}</span>
+                        <span className="text-indigo-600 text-lg md:text-xl font-black">{players[turn].name}</span>
+                      </div>
+                      
+                      <button 
+                        onClick={rollDice}
+                        disabled={isRolling || gameOver}
+                        className={`
+                          w-full relative overflow-hidden group px-8 py-3 md:py-4 rounded-2xl font-black text-xl md:text-2xl text-white shadow-lg transition-all
+                          ${isRolling ? 'bg-slate-400 cursor-not-allowed' : 'bg-gradient-to-r from-yellow-400 to-orange-500 hover:scale-[1.02] active:scale-95'}
+                        `}
+                      >
+                        <div className="absolute inset-0 bg-white/20 w-full h-full transform -skew-x-12 -translate-x-full group-hover:animate-[shine_1.5s_ease-in-out_infinite]"></div>
+                        {isRolling ? 'รอเดินหมาก...' : '🎲 ทอยลูกเต๋า'}
+                      </button>
+                    </div>
+
+                  </div>
+                </div>
+
+                {modal.show && (
+                  <div className="absolute inset-0 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center z-[80] p-4 animate-[fade-in_0.2s_ease-out]">
+                    <div className="bg-white rounded-3xl p-6 md:p-8 w-full max-w-md shadow-2xl text-center border-4 border-indigo-300">
+                      
+                      {modal.type === "question" && modal.data && (
+                        <>
+                          <div className="text-6xl mb-4 animate-bounce">🧠</div>
+                          <h2 className="text-xl md:text-2xl font-bold text-slate-800 mb-6 bg-blue-50 p-4 rounded-xl border border-blue-100">{modal.data.q}</h2>
+                          <div className="grid grid-cols-1 gap-3">
+                            {modal.data.options.map((opt, idx) => (
+                              <button 
+                                key={idx}
+                                onClick={() => handleAnswer(idx)}
+                                className="bg-white hover:bg-indigo-500 text-slate-700 hover:text-white border-2 border-indigo-200 hover:border-indigo-500 font-bold py-3 px-6 rounded-xl transition-all text-lg shadow-sm"
+                              >
+                                {opt}
+                              </button>
+                            ))}
+                          </div>
+                        </>
+                      )}
+
+                      {(modal.type === "info" || modal.type === "result") && (
+                        <div className="py-6 flex flex-col items-center gap-4">
+                          <div className="text-6xl">{players[turn].avatar}</div>
+                          <div className="text-2xl md:text-3xl font-bold text-slate-800 leading-relaxed">
+                            {modal.message}
+                          </div>
+                        </div>
+                      )}
+
+                    </div>
+                  </div>
+                )}
+
+                {gameOver && (
+                  <div className="absolute inset-0 bg-slate-900/95 backdrop-blur-md flex items-center justify-center z-[90] p-4 text-center">
+                     <div className="bg-gradient-to-b from-yellow-300 to-yellow-500 rounded-3xl p-6 md:p-8 max-w-xl w-full shadow-2xl border-4 border-white">
+                        <div className="text-7xl mb-4 animate-bounce drop-shadow-lg">🏆</div>
+                        <h2 className="text-4xl font-black text-white drop-shadow-md mb-2">จบการผจญภัย!</h2>
+                        <p className="text-yellow-900 font-bold mb-6 text-lg">สรุปผลคะแนน</p>
+                        
+                        <div className="bg-white/30 rounded-2xl p-4 mb-6 space-y-2 text-left">
+                          {[...players].sort((a, b) => b.score - a.score).map((p, index) => {
+                            const maxScore = Math.max(...players.map(pl => pl.score));
+                            const isWinner = p.score === maxScore;
+                            
+                            return (
+                              <div key={p.id} className={`flex justify-between items-center text-lg md:text-xl font-bold p-3 rounded-xl transition-all ${isWinner ? 'bg-white text-slate-800 shadow-md scale-[1.02]' : 'bg-white/60 text-slate-700'}`}>
+                                <div className="flex items-center gap-3">
+                                  <span className="text-2xl w-8 text-center">{index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : '🏅'}</span>
+                                  <span className="text-3xl md:text-4xl">{p.avatar}</span>
+                                  <span className="truncate max-w-[100px] inline-block align-bottom">{p.name}</span>
+                                </div>
+                                <div className="text-right flex flex-col items-end">
+                                  <div className={`text-xl font-black ${isWinner ? 'text-green-600' : 'text-slate-700'}`}>{p.score} แต้ม</div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        <div className="flex flex-col sm:flex-row gap-4 mt-8">
+                          <button 
+                            onClick={() => setGameMode('setup')}
+                            className="flex-1 bg-white hover:bg-slate-100 text-slate-800 font-bold py-4 rounded-xl text-lg transition-all active:scale-95 shadow-lg flex justify-center items-center gap-2"
+                          >
+                            ⚙️ เล่นรอบใหม่
+                          </button>
+                          <button 
+                            onClick={() => setGameMode('stats')}
+                            className="flex-1 bg-slate-800 hover:bg-slate-700 text-white font-bold py-4 rounded-xl text-lg transition-all active:scale-95 shadow-lg flex justify-center items-center gap-2"
+                          >
+                            📊 ดูสถิติย้อนหลัง
+                          </button>
+                        </div>
+                     </div>
+                  </div>
+                )}
+
+              </div>
+            </div>
+          );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
